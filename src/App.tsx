@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { readStoredLanguage, storeLanguage } from '../lib/language.js';
 import RoomFacts from './RoomFacts';
@@ -33,11 +33,11 @@ const IMAGES: Images = {
   storyPhoto: '/legacy_consulate.jpg',
   experiencePhoto: '/experience.webp',
   gallery: [
-    '/gallery1.webp',
+    '/outside_balcony.jpg',
     '/gallery2.webp',
     '/gallery3.webp',
-    '/gallery4.webp',
-    '/gallery5.webp',
+    '/tearoom_2.jpg',
+    '/tearoom.jpeg',
     '/gallery6.webp',
   ],
   avatars: {
@@ -173,6 +173,9 @@ const translations = {
       intro: 'We provide many room types with high quality, catering to your diverse needs.',
       perNight: '/night',
       bookNow: 'Book Now',
+      prevRoom: 'Previous room type',
+      nextRoom: 'Next room type',
+      showRoom: (name: string) => `Show ${name}`,
     },
     gallery: {
       quote: 'We extend this invitation to you – so that when you come to Huế, you may find a second home here, where every moment slows down, becoming serene, graceful, and full of emotion.',
@@ -273,6 +276,9 @@ const translations = {
       intro: 'Chúng tôi cung cấp nhiều loại phòng chất lượng cao, đáp ứng nhu cầu đa dạng của bạn.',
       perNight: '/đêm',
       bookNow: 'Đặt Phòng',
+      prevRoom: 'Loại phòng trước',
+      nextRoom: 'Loại phòng sau',
+      showRoom: (name: string) => `Xem ${name}`,
     },
     gallery: {
       quote: 'Chúng tôi mời bạn – để khi đến Huế, bạn có thể tìm thấy một ngôi nhà thứ hai ở đây, nơi mỗi khoảnh khắc chậm lại, trở nên thanh bình, duyên dáng và đầy cảm xúc.',
@@ -300,6 +306,12 @@ function App() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [language, setLanguage] = useState<'en' | 'vi'>(() => readStoredLanguage());
+  const [roomSlide, setRoomSlide] = useState(0);
+  const [roomsPerView, setRoomsPerView] = useState(2);
+  const roomsViewport = useRef<HTMLDivElement | null>(null);
+  const roomNav = useRef({ index: 0, max: 0, pending: 0, lockedUntil: 0 });
+  const onRoomsWheel = useRef<(event: WheelEvent) => void>(() => {});
+  const wheelListener = useRef<(event: WheelEvent) => void>((event) => onRoomsWheel.current(event));
   
   const t = translations[language];
 
@@ -311,9 +323,52 @@ function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 768px)');
+    const update = () => setRoomsPerView(media.matches ? 1 : 2);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
   const toggleLanguage = () => {
     setLanguage(storeLanguage(language === 'en' ? 'vi' : 'en'));
   };
+
+  const roomMax = Math.max(0, ROOMS.length - roomsPerView);
+  const roomIndex = Math.min(roomSlide, roomMax);
+  roomNav.current.index = roomIndex;
+  roomNav.current.max = roomMax;
+  onRoomsWheel.current = (event: WheelEvent) => {
+    const nav = roomNav.current;
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+    const deltaX = event.deltaX * scale;
+    const deltaY = event.deltaY * scale;
+    const delta = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
+    if (!delta) return;
+    const direction = delta > 0 ? 1 : -1;
+    const canMove = direction > 0 ? nav.index < nav.max : nav.index > 0;
+    if (!canMove) return;
+    event.preventDefault();
+    const now = Date.now();
+    if (now < nav.lockedUntil) return;
+    nav.pending += delta;
+    if (Math.abs(nav.pending) < 40) return;
+    nav.pending = 0;
+    nav.lockedUntil = now + 460;
+    setRoomSlide((value) => Math.min(nav.max, Math.max(0, Math.min(value, nav.max) + direction)));
+  };
+
+  const bindRoomsViewport = useCallback((node: HTMLDivElement | null) => {
+    const previous = roomsViewport.current;
+    if (previous) previous.removeEventListener('wheel', wheelListener.current);
+    roomsViewport.current = node;
+    if (node) node.addEventListener('wheel', wheelListener.current, { passive: false });
+  }, []);
+
+  function moveRooms(delta: number) {
+    setRoomSlide(Math.min(roomMax, Math.max(0, roomIndex + delta)));
+  }
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -638,35 +693,80 @@ function App() {
               {t.rooms.intro}
             </p>
           </div>
-          <div className="rooms-grid">
-            {ROOMS.map((room, index) => (
+          <div className="rooms-slider">
+            <button
+              type="button"
+              className="rooms-arrow is-prev"
+              aria-label={t.rooms.prevRoom}
+              disabled={roomIndex === 0}
+              onClick={() => moveRooms(-1)}
+            >
+              ‹
+            </button>
+            <div
+              ref={bindRoomsViewport}
+              className="rooms-viewport"
+              onTouchStart={(event) => {
+                event.currentTarget.dataset.startX = String(event.touches[0].clientX);
+              }}
+              onTouchEnd={(event) => {
+                const startX = Number(event.currentTarget.dataset.startX || 0);
+                const delta = event.changedTouches[0].clientX - startX;
+                if (delta > 48) moveRooms(-1);
+                if (delta < -48) moveRooms(1);
+              }}
+            >
               <div
-                key={index}
-                className={`room-card`}
+                className="rooms-track"
+                style={{
+                  ['--room-index' as string]: roomIndex,
+                  ['--rooms-per-view' as string]: roomsPerView,
+                }}
               >
-                <div className="room-image">
-                  <img
-                    src={IMAGES.rooms[index % IMAGES.rooms.length]}
-                    alt={room.name}
-                  />
-                </div>
-                <div className="room-content">
-                  <h3>{room.name}</h3>
-                  <RoomFacts roomId={room.id} language={language} />
-                  <div className="room-price">
-                    <span className="price">{room.price}</span>
-                    <span className="currency">VND</span>
-                    <span className="per">{t.rooms.perNight}</span>
+                {ROOMS.map((room, index) => (
+                  <div key={room.id} className="room-card">
+                    <div className="room-image">
+                      <img
+                        src={IMAGES.rooms[index % IMAGES.rooms.length]}
+                        alt={room.name}
+                      />
+                    </div>
+                    <div className="room-content">
+                      <h3>{room.name}</h3>
+                      <RoomFacts roomId={room.id} language={language} />
+                      <div className="room-price">
+                        <span className="price">{room.price}</span>
+                        <span className="currency">VND</span>
+                        <span className="per">{t.rooms.perNight}</span>
+                      </div>
+                      <a href="/book" className="btn-room">
+                        {t.rooms.bookNow}
+                      </a>
+                    </div>
                   </div>
-                  <a
-                    href="/book"
-                    className="btn-room"
-                  >
-                    {t.rooms.bookNow}
-                  </a>
-                </div>
+                ))}
               </div>
-            ))}
+            </div>
+            <button
+              type="button"
+              className="rooms-arrow is-next"
+              aria-label={t.rooms.nextRoom}
+              disabled={roomIndex >= roomMax}
+              onClick={() => moveRooms(1)}
+            >
+              ›
+            </button>
+            <div className="rooms-dots">
+              {ROOMS.map((room, index) => (
+                <button
+                  key={room.id}
+                  type="button"
+                  className={index >= roomIndex && index < roomIndex + roomsPerView ? 'is-active' : undefined}
+                  aria-label={t.rooms.showRoom(room.name)}
+                  onClick={() => setRoomSlide(Math.min(index, roomMax))}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -682,7 +782,11 @@ function App() {
           <div className="gallery-grid">
             {IMAGES.gallery.map((img, index) => (
               <div key={index} className={`gallery-item`}>
-                <img src={img} alt={`Gallery ${index + 1}`} />
+                <img
+                  src={img}
+                  alt={`Gallery ${index + 1}`}
+                  className={img === '/outside_balcony.jpg' ? 'shows-hat' : undefined}
+                />
               </div>
             ))}
           </div>
