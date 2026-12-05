@@ -40,7 +40,9 @@ function devApi() {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   Object.assign(process.env, env);
+  if (!process.env.ENV) process.env.ENV = 'local';
   return {
     plugins: [react(), devApi()],
   };
 });
+

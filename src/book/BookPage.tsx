@@ -1,13 +1,15 @@
 import { FormEvent, useEffect, useState } from 'react';
 import '../App.css';
 import { readStoredLanguage, storeLanguage } from '../../lib/language.js';
-import { formatVnd } from '../../lib/rooms.js';
+import { formatRoomLines, formatVnd } from '../../lib/rooms.js';
+import RoomFacts from '../RoomFacts';
 
 type RoomOffer = {
   id: string;
   name: string;
   price: number;
   image: string;
+  images?: string[];
   available: number;
 };
 
@@ -28,6 +30,7 @@ const copy = {
     available: (count: number) => `${count} available`,
     soldOut: 'Sold out',
     perNight: 'VND / night',
+    roomsLabel: 'Rooms',
     guestDetails: 'Guest details',
     nights: (count: number) => `${count} night${count === 1 ? '' : 's'}`,
     fullName: 'Full name',
@@ -37,6 +40,11 @@ const copy = {
     payNote: 'You will pay on 9Pay by card, QR, or another method, then return here.',
     loadError: 'Could not load availability.',
     payError: 'Could not start payment.',
+    selectRooms: 'Choose at least one room.',
+    prevImage: 'Previous photo',
+    nextImage: 'Next photo',
+    decreaseRooms: 'Fewer rooms',
+    increaseRooms: 'More rooms',
     invoice: 'Invoice',
     status: 'Status',
     statusPaid: 'Paid',
@@ -78,6 +86,7 @@ const copy = {
     available: (count: number) => `Còn ${count} phòng`,
     soldOut: 'Hết phòng',
     perNight: 'VND / đêm',
+    roomsLabel: 'Số phòng',
     guestDetails: 'Thông tin khách',
     nights: (count: number) => `${count} đêm`,
     fullName: 'Họ và tên',
@@ -87,6 +96,11 @@ const copy = {
     payNote: 'Quý khách sẽ thanh toán trên 9Pay bằng thẻ, QR hoặc phương thức khác, rồi quay lại đây.',
     loadError: 'Không tải được tình trạng phòng.',
     payError: 'Không bắt đầu được thanh toán.',
+    selectRooms: 'Vui lòng chọn ít nhất một phòng.',
+    prevImage: 'Ảnh trước',
+    nextImage: 'Ảnh sau',
+    decreaseRooms: 'Giảm số phòng',
+    increaseRooms: 'Tăng số phòng',
     invoice: 'Hóa đơn',
     status: 'Trạng thái',
     statusPaid: 'Đã thanh toán',
@@ -135,6 +149,49 @@ function resultCopy(status: string | null, language: Language) {
   return { ...texts.other, tone: 'missed' as const };
 }
 
+function RoomGallery({
+  images,
+  name,
+  prevLabel,
+  nextLabel,
+}: {
+  images: string[];
+  name: string;
+  prevLabel: string;
+  nextLabel: string;
+}) {
+  const slides = images.length ? images : [];
+  const [index, setIndex] = useState(0);
+  const current = slides.length ? index % slides.length : 0;
+
+  if (!slides.length) return null;
+
+  function shift(delta: number) {
+    setIndex((value) => (value + delta + slides.length) % slides.length);
+  }
+
+  return (
+    <div className="desk-room-gallery">
+      {slides.map((src, slide) => (
+        <img
+          key={src}
+          src={src}
+          alt={slide === current ? name : ''}
+          className={slide === current ? 'is-active' : undefined}
+          aria-hidden={slide === current ? undefined : true}
+        />
+      ))}
+      {slides.length > 1 && (
+        <>
+          <button type="button" className="desk-room-nav is-prev" aria-label={prevLabel} onClick={() => shift(-1)}>‹</button>
+          <button type="button" className="desk-room-nav is-next" aria-label={nextLabel} onClick={() => shift(1)}>›</button>
+          <span className="desk-room-count">{current + 1}/{slides.length}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function BookPage() {
   const params = new URLSearchParams(window.location.search);
   const resultStatus = window.location.pathname.startsWith('/book/result') ? params.get('status') : null;
@@ -145,7 +202,7 @@ export default function BookPage() {
   const [checkIn, setCheckIn] = useState(isoDaysFromNow(1));
   const [checkOut, setCheckOut] = useState(isoDaysFromNow(2));
   const [availability, setAvailability] = useState<Availability | null>(null);
-  const [selected, setSelected] = useState<string>('');
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [guestName, setGuestName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -162,7 +219,7 @@ export default function BookPage() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || t.loadError);
       setAvailability(body);
-      setSelected('');
+      setQuantities({});
     } catch (err) {
       setAvailability(null);
       setError(err instanceof Error ? err.message : t.loadError);
@@ -175,15 +232,32 @@ export default function BookPage() {
     if (!resultStatus) loadAvailability();
   }, []);
 
+  function setRoomQuantity(roomId: string, available: number, next: number) {
+    const units = Math.max(0, Math.min(available, next));
+    setQuantities((current) => {
+      const updated = { ...current };
+      if (units < 1) delete updated[roomId];
+      else updated[roomId] = units;
+      return updated;
+    });
+  }
+
   async function pay(event: FormEvent) {
     event.preventDefault();
     setError('');
+    const rooms = Object.entries(quantities)
+      .filter(([, units]) => units > 0)
+      .map(([roomId, units]) => ({ roomId, units }));
+    if (!rooms.length) {
+      setError(t.selectRooms);
+      return;
+    }
     setLoading(true);
     try {
       const response = await fetch('/api/book', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ checkIn, checkOut, roomId: selected, guestName, email, phone, language }),
+        body: JSON.stringify({ checkIn, checkOut, rooms, guestName, email, phone, language }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || t.payError);
@@ -198,8 +272,16 @@ export default function BookPage() {
     setLanguage(storeLanguage(language === 'en' ? 'vi' : 'en'));
   }
 
-  const room = availability?.rooms.find((item) => item.id === selected);
-  const amount = room && availability ? room.price * availability.nights : 0;
+  const selectedRooms = (availability?.rooms || [])
+    .map((room) => ({ ...room, units: quantities[room.id] || 0 }))
+    .filter((room) => room.units > 0);
+  const amount = selectedRooms.reduce(
+    (sum, room) => sum + room.price * room.units * (availability?.nights || 0),
+    0,
+  );
+  const selectionSummary = formatRoomLines(
+    selectedRooms.map((room) => ({ roomId: room.id, units: room.units })),
+  ).join(' · ');
 
   return (
     <div className="desk" lang={language}>
@@ -259,28 +341,59 @@ export default function BookPage() {
               </form>
               {error && <p className="desk-error">{error}</p>}
               <div className={`desk-rooms${checking ? ' is-loading' : ''}`}>
-                {availability?.rooms.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`desk-room ${selected === item.id ? 'is-selected' : ''}`}
-                    disabled={checking || item.available < 1}
-                    onClick={() => setSelected(item.id)}
-                  >
-                    <img src={item.image} alt="" />
-                    <span>
-                      <strong>{item.name}</strong>
-                      <em>{formatVnd(item.price)} {t.perNight}</em>
-                      <small>{item.available > 0 ? t.available(item.available) : t.soldOut}</small>
-                    </span>
-                  </button>
-                ))}
+                {availability?.rooms.map((item) => {
+                  const units = quantities[item.id] || 0;
+                  const images = item.images?.length ? item.images : [item.image];
+                  const soldOut = item.available < 1;
+                  return (
+                    <article key={item.id} className={`desk-room${units > 0 ? ' is-selected' : ''}${soldOut ? ' is-soldout' : ''}`}>
+                      <RoomGallery
+                        images={images}
+                        name={item.name}
+                        prevLabel={t.prevImage}
+                        nextLabel={t.nextImage}
+                      />
+                      <div className="desk-room-body">
+                        <div className="desk-room-top">
+                          <div className="desk-room-copy">
+                            <strong>{item.name}</strong>
+                            <em>{formatVnd(item.price)} {t.perNight}</em>
+                            <small>{soldOut ? t.soldOut : t.available(item.available)}</small>
+                          </div>
+                          <div className="desk-room-qty">
+                            <span>{t.roomsLabel}</span>
+                            <div className="desk-qty-controls">
+                              <button
+                                type="button"
+                                aria-label={t.decreaseRooms}
+                                disabled={checking || units < 1}
+                                onClick={() => setRoomQuantity(item.id, item.available, units - 1)}
+                              >
+                                −
+                              </button>
+                              <strong>{units}</strong>
+                              <button
+                                type="button"
+                                aria-label={t.increaseRooms}
+                                disabled={checking || soldOut || units >= item.available}
+                                onClick={() => setRoomQuantity(item.id, item.available, units + 1)}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <RoomFacts roomId={item.id} language={language} />
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
-            {room && room.available > 0 && (
+            {selectedRooms.length > 0 && (
               <section className="desk-card">
                 <h2>{t.guestDetails}</h2>
-                <p>{room.name} · {t.nights(availability?.nights || 0)} · {formatVnd(amount)} VND</p>
+                <p>{selectionSummary} · {t.nights(availability?.nights || 0)} · {formatVnd(amount)} VND</p>
                 <form className="desk-form" onSubmit={pay}>
                   <label>{t.fullName}<input value={guestName} onChange={(event) => setGuestName(event.target.value)} required /></label>
                   <label>{t.email}<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>

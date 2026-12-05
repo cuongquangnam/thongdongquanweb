@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import { readStoredLanguage, storeLanguage } from '../lib/language.js';
+import RoomFacts from './RoomFacts';
 
 // TypeScript: define interfaces for Room, Testimonial, Image Data
 interface Room {
+  id: string;
   name: string;
   price: string;
   badge: string | null;
@@ -62,11 +64,11 @@ const PHONE_PRIMARY = '0916134599';
 const PHONE_DISPLAY = '091 613 4599';
 
 const ROOMS: Room[] = [
-  { name: 'Deluxe Twin', price: '1.100.000', badge: 'Popular' },
-  { name: 'Premier Deluxe Double', price: '1.500.000', badge: 'Best Value' },
-  { name: 'Family Suite', price: '2.200.000', badge: null },
-  { name: 'Queen Royal Suite', price: '2.200.000', badge: 'Premium' },
-  { name: 'King Royal Suite', price: '2.500.000', badge: 'Signature' },
+  { id: 'deluxe', name: 'Deluxe Twin', price: '1.100.000', badge: 'Popular' },
+  { id: 'premier', name: 'Premier Deluxe Double', price: '1.500.000', badge: 'Best Value' },
+  { id: 'family', name: 'Family Suite', price: '2.200.000', badge: null },
+  { id: 'queen', name: 'Queen Royal Suite', price: '2.200.000', badge: 'Premium' },
+  { id: 'king', name: 'King Royal Suite', price: '2.500.000', badge: 'Signature' },
 ];
 
 const TESTIMONIALS: Testimonial[] = [
@@ -650,6 +652,7 @@ function App() {
                 </div>
                 <div className="room-content">
                   <h3>{room.name}</h3>
+                  <RoomFacts roomId={room.id} language={language} />
                   <div className="room-price">
                     <span className="price">{room.price}</span>
                     <span className="currency">VND</span>
