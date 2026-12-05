@@ -16,7 +16,7 @@ const amenities = {
   },
   vi: {
     balcony: 'Ban công',
-    city: 'Hướng thành phố',
+    city: 'Nhìn ra thành phố',
     bath: 'Bồn tắm',
     ac: 'Điều hòa',
     bathroom: 'Phòng tắm riêng',
