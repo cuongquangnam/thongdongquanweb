@@ -34,7 +34,7 @@ export default async function handler(req, res) {
     return sendJson(res, error.status || 500, { error: error.message });
   }
   const { added, updated, lastImportAt } = saved;
-  const released = channel.filter((booking) => booking.status === 'cancelled').length;
+  const released = channel.filter((booking) => ['cancelled', 'noshow', 'unsuccessful'].includes(booking.status)).length;
   return sendJson(res, 200, {
     ok: true,
     imported: incoming.size,
