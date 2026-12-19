@@ -28,6 +28,24 @@ type Session = {
   direct?: ListedBooking[];
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  cancelled: 'Cancelled',
+  noshow: 'No show',
+  unsuccessful: 'Unsuccessful',
+  completed: 'Completed',
+  operational: 'Operational',
+  onrequest: 'On request',
+  outstanding: 'Outstanding',
+  unsettled: 'Unsettled',
+  paid: 'Paid',
+  confirmed: 'Confirmed',
+  pending: 'Pending',
+};
+
+function formatStatus(status: string) {
+  return STATUS_LABELS[status] || status;
+}
+
 function formatStayDate(value: string) {
   if (!value) return '';
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -128,7 +146,7 @@ export default function AdminApp() {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Could not import the file.');
-      setMessage(`Matched ${body.imported} booking references. ${body.added} new, ${body.updated} updated. ${body.released} cancelled, so those rooms are available again.`);
+      setMessage(`Matched ${body.imported} booking references. ${body.added} new, ${body.updated} updated. ${body.released} cancelled, no-show, or unsuccessful, so those rooms are available again.`);
       input.value = '';
       await refresh();
     } catch (err) {
@@ -176,7 +194,7 @@ export default function AdminApp() {
                 <h1>Channel manager import</h1>
                 <button className="desk-text" type="button" onClick={logout}>Sign out</button>
               </div>
-              <p>Upload the reservation spreadsheet. Each row is matched by its booking reference. Confirmed and completed stays take the rooms. A cancelled reference gives those rooms back. Website bookings are kept.</p>
+              <p>Upload the reservation spreadsheet. Each row is matched by its booking reference. Confirmed, operational, completed, on request, outstanding, paid, and unsettled stays take the rooms. Cancelled, no-show, and unsuccessful stays give those rooms back. Website bookings are kept.</p>
               <p>{session.lastImportAt ? `Last upload: ${new Date(session.lastImportAt).toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' })}` : 'No spreadsheet uploaded yet.'} {session.channelCount || 0} channel rows stored.</p>
               <form className="desk-form" onSubmit={upload}>
                 <label>Spreadsheet<input name="sheet" type="file" accept=".xls,.xlsx,.csv" required /></label>
@@ -214,7 +232,7 @@ export default function AdminApp() {
                             <td className="date">{formatStayDate(booking.checkIn)}</td>
                             <td className="date">{formatStayDate(booking.checkOut)}</td>
                             <td className="amount">₫ {formatVnd(booking.amount)}</td>
-                            <td><span className={`status-pill is-${booking.status}`}>{booking.status}</span></td>
+                            <td><span className={`status-pill is-${booking.status}`}>{formatStatus(booking.status)}</span></td>
                             <td className="action">
                               {booking.source === 'direct' && booking.status === 'paid' && !booking.channelUpdated && (
                                 <button className="booking-action" type="button" onClick={() => markUpdated(booking.id)}>Mark as entered</button>

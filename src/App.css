@@ -2460,17 +2460,23 @@ h1, h2, h3, h4, h5, h6 {
 
 .status-pill.is-confirmed,
 .status-pill.is-operational,
+.status-pill.is-completed,
 .status-pill.is-paid {
   background: #e7f4e8;
   color: #246b32;
 }
 
-.status-pill.is-pending {
+.status-pill.is-pending,
+.status-pill.is-onrequest,
+.status-pill.is-outstanding,
+.status-pill.is-unsettled {
   background: #f8efd8;
   color: #8a5a12;
 }
 
-.status-pill.is-cancelled {
+.status-pill.is-cancelled,
+.status-pill.is-noshow,
+.status-pill.is-unsuccessful {
   background: #f4f1ec;
   color: #8a8172;
 }
