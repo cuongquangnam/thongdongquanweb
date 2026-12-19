@@ -177,7 +177,7 @@ export default function AdminApp() {
                 <button className="desk-text" type="button" onClick={logout}>Sign out</button>
               </div>
               <p>Upload the reservation spreadsheet. Each row is matched by its booking reference. Confirmed and completed stays take the rooms. A cancelled reference gives those rooms back. Website bookings are kept.</p>
-              <p>{session.lastImportAt ? `Last upload: ${new Date(session.lastImportAt).toLocaleString()}` : 'No spreadsheet uploaded yet.'} {session.channelCount || 0} channel rows stored.</p>
+              <p>{session.lastImportAt ? `Last upload: ${new Date(session.lastImportAt).toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' })}` : 'No spreadsheet uploaded yet.'} {session.channelCount || 0} channel rows stored.</p>
               <form className="desk-form" onSubmit={upload}>
                 <label>Spreadsheet<input name="sheet" type="file" accept=".xls,.xlsx,.csv" required /></label>
                 <button className="desk-button" type="submit" disabled={loading}>Update bookings</button>
