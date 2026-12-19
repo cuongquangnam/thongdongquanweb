@@ -135,9 +135,15 @@ const copy = {
   },
 } as const;
 
-function isoDaysFromNow(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
+function vietnamDate(daysFromToday: number) {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + daysFromToday);
   return date.toISOString().slice(0, 10);
 }
 
@@ -199,8 +205,8 @@ export default function BookPage() {
   const [language, setLanguage] = useState<Language>(() => readStoredLanguage());
   const t = copy[language];
   const result = resultStatus ? resultCopy(resultStatus, language) : null;
-  const [checkIn, setCheckIn] = useState(isoDaysFromNow(1));
-  const [checkOut, setCheckOut] = useState(isoDaysFromNow(2));
+  const [checkIn, setCheckIn] = useState(vietnamDate(0));
+  const [checkOut, setCheckOut] = useState(vietnamDate(1));
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [guestName, setGuestName] = useState('');
