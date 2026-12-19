@@ -42,7 +42,7 @@ create table if not exists settings (
 );
 
 insert into inventory (room_id, total)
-values ('deluxe', 4), ('premier', 2), ('family', 2), ('queen', 1), ('king', 1)
+values ('deluxe', 15), ('premier', 2), ('family', 2), ('queen', 1), ('king', 1)
 on conflict (room_id) do nothing;
 
 alter table inventory enable row level security;
