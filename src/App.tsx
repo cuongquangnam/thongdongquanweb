@@ -64,7 +64,7 @@ const PHONE_PRIMARY = '0916134599';
 const PHONE_DISPLAY = '091 613 4599';
 
 const ROOMS: Room[] = [
-  { id: 'deluxe', name: 'Deluxe Twin', price: '1.100.000', badge: 'Popular' },
+  { id: 'deluxe', name: 'Deluxe Twin / Double', price: '1.100.000', badge: 'Popular' },
   { id: 'premier', name: 'Premier Deluxe Double', price: '1.500.000', badge: 'Best Value' },
   { id: 'family', name: 'Family Suite', price: '2.200.000', badge: null },
   { id: 'queen', name: 'Queen Royal Suite', price: '2.200.000', badge: 'Premium' },
