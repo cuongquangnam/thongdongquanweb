@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import '../App.css';
-import { formatVnd, roomById } from '../../lib/rooms.js';
+import { formatRoomLines, formatVnd, roomById } from '../../lib/rooms.js';
 
 type BookingRoom = { roomId: string; units: number };
 
@@ -51,9 +51,18 @@ function formatStayDate(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+function bookedRooms(booking: ListedBooking) {
+  if (booking.rooms?.length) return booking.rooms;
+  return booking.roomId ? [{ roomId: booking.roomId, units: 1 }] : [];
+}
+
 function roomLines(booking: ListedBooking) {
-  const lines = (booking.rooms || []).flatMap((room) => Array.from({ length: room.units || 1 }, () => roomById(room.roomId)?.name || room.roomId));
-  return lines.length ? lines : [roomById(booking.roomId)?.name || booking.roomId || ''];
+  const lines = bookedRooms(booking).flatMap((room) => Array.from({ length: room.units || 1 }, () => roomById(room.roomId)?.name || room.roomId));
+  return lines.length ? lines : [''];
+}
+
+function roomSummary(booking: ListedBooking) {
+  return formatRoomLines(bookedRooms(booking)).join(', ') || booking.roomId || '';
 }
 
 const PAGE_SIZE = 10;
@@ -255,11 +264,13 @@ export default function AdminApp() {
                   <div className="desk-table">
                     {paymentView.rows.map((booking) => (
                       <article key={booking.id}>
-                        <strong>{booking.guestName}</strong>
-                        <span>{booking.roomId} · {booking.checkIn} → {booking.checkOut}</span>
-                        <span>{booking.phone} · {booking.email}</span>
-                        <span>{formatVnd(booking.amount)} VND</span>
-                        {booking.channelUpdated ? <em>Entered</em> : <button className="desk-text" type="button" onClick={() => markUpdated(booking.id)}>Mark as entered</button>}
+                        <div className="payment-copy">
+                          <strong>{booking.guestName}</strong>
+                          <span>{roomSummary(booking)} · {booking.checkIn} → {booking.checkOut}</span>
+                          <span>{booking.phone} · {booking.email}</span>
+                          <span>{formatVnd(booking.amount)} VND</span>
+                        </div>
+                        {booking.channelUpdated ? <em>Entered</em> : <button className="booking-action" type="button" onClick={() => markUpdated(booking.id)}>Mark as entered</button>}
                       </article>
                     ))}
                   </div>

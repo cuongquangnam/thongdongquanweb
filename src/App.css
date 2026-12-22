@@ -2344,9 +2344,22 @@ h1, h2, h3, h4, h5, h6 {
 
 .desk-table article {
   display: grid;
-  gap: 0.2rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8rem 1rem;
   padding-top: 0.8rem;
   border-top: 1px solid rgba(93, 78, 55, 0.15);
+}
+
+.desk-table .payment-copy {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.desk-table em {
+  color: #246b32;
+  font-style: normal;
+  font-size: 0.8rem;
 }
 
 .booking-scroll {
@@ -2526,6 +2539,15 @@ h1, h2, h3, h4, h5, h6 {
 @media (max-width: 700px) {
   .desk-dates {
     grid-template-columns: 1fr;
+  }
+
+  .desk-table article {
+    grid-template-columns: 1fr;
+  }
+
+  .desk-table .booking-action,
+  .desk-table em {
+    justify-self: center;
   }
 }
 
