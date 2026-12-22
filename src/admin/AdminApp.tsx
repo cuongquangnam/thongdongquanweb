@@ -264,11 +264,13 @@ export default function AdminApp() {
                   <div className="desk-table">
                     {paymentView.rows.map((booking) => (
                       <article key={booking.id}>
-                        <strong>{booking.guestName}</strong>
-                        <span>{roomSummary(booking)} · {booking.checkIn} → {booking.checkOut}</span>
-                        <span>{booking.phone} · {booking.email}</span>
-                        <span>{formatVnd(booking.amount)} VND</span>
-                        {booking.channelUpdated ? <em>Entered</em> : <button className="desk-text" type="button" onClick={() => markUpdated(booking.id)}>Mark as entered</button>}
+                        <div className="payment-copy">
+                          <strong>{booking.guestName}</strong>
+                          <span>{roomSummary(booking)} · {booking.checkIn} → {booking.checkOut}</span>
+                          <span>{booking.phone} · {booking.email}</span>
+                          <span>{formatVnd(booking.amount)} VND</span>
+                        </div>
+                        {booking.channelUpdated ? <em>Entered</em> : <button className="booking-action" type="button" onClick={() => markUpdated(booking.id)}>Mark as entered</button>}
                       </article>
                     ))}
                   </div>
