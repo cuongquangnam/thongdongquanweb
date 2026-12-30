@@ -2,6 +2,35 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
+function gtmId() {
+  const id = String(process.env.GTM_ID || '').trim();
+  return /^GTM-[A-Z0-9]+$/i.test(id) ? id : '';
+}
+
+function gtm() {
+  return {
+    name: 'gtm',
+    transformIndexHtml(html) {
+      const id = gtmId();
+      if (!id) return html;
+      const head = `    <script>
+      (function(w,d,s,l,i){
+        if (w.location.hostname.indexOf('admin.') === 0 || w.location.pathname === '/admin' || w.location.pathname.indexOf('/admin/') === 0) return;
+        w[l]=w[l]||[];w[l].push({'gtm.start':
+        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+      })(window,document,'script','dataLayer','${id}');
+    </script>
+`;
+      const body = `    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${id}"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+`;
+      return html.replace('</head>', `${head}  </head>`).replace('<body>', `<body>\n${body}`);
+    },
+  };
+}
+
 function devApi() {
   return {
     name: 'dev-api',
@@ -42,7 +71,7 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, env);
   if (!process.env.ENV) process.env.ENV = 'local';
   return {
-    plugins: [react(), devApi()],
+    plugins: [react(), gtm(), devApi()],
   };
 });
 
